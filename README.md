@@ -105,3 +105,16 @@ EMBED_COLOR=0x5865F2
 
 ## Notes
 - `ALLOWED_ADMIN_IDS` is reserved for future use.
+
+## Security
+- Relayed text never pings anyone: `@everyone`, `@here`, user and role mentions are disabled (`allowed_mentions=none`).
+- Long posts are split to fit Discord limits (2000 chars, or 4096 for embeds) instead of being dropped.
+- Permanent API errors (403/404/400) are not retried.
+- The container runs as a non-root user; `docker-compose.yml` adds a read-only filesystem, drops all capabilities and enables `no-new-privileges`.
+- Keep `.env` private: `chmod 600 .env`. Never commit it.
+
+## Tests
+```bash
+pip install -r requirements.txt pytest
+pytest -q
+```

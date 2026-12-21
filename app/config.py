@@ -51,12 +51,16 @@ def _parse_color(value: str | None, default: int) -> int:
     raw = value.strip().lower()
     if raw.startswith("#"):
         raw = raw[1:]
-    if raw.startswith("0x"):
-        return int(raw, 16)
     try:
-        return int(raw, 16) if all(ch in "0123456789abcdef" for ch in raw) else int(raw)
+        if raw.startswith("0x"):
+            color = int(raw, 16)
+        elif raw and all(ch in "0123456789abcdef" for ch in raw):
+            color = int(raw, 16)
+        else:
+            color = int(raw)
     except ValueError:
         return default
+    return color if 0 <= color <= 0xFFFFFF else default
 
 
 def _parse_channel_map() -> Dict[int, int]:
@@ -122,15 +126,19 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    telegram_bot_token = _get_env("TELEGRAM_BOT_TOKEN", required=True)
-    discord_bot_token = _get_env("DISCORD_BOT_TOKEN", required=True)
+    telegram_bot_token = _get_env("TELEGRAM_BOT_TOKEN", required=True).strip()
+    discord_bot_token = _get_env("DISCORD_BOT_TOKEN", required=True).strip()
     channel_map = _parse_channel_map()
     channel_username_map = _parse_username_map()
     allowed_admin_ids = _parse_int_list(os.getenv("ALLOWED_ADMIN_IDS", ""))
-    log_level = os.getenv("LOG_LEVEL", "INFO")
+    log_level = (os.getenv("LOG_LEVEL") or "INFO").strip().upper()
+    if log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+        log_level = "INFO"
     retry_delays = _parse_float_list(os.getenv("RETRY_DELAYS", ""))
     if not retry_delays:
         retry_delays = [2, 4, 8, 16, 32]
+    if any(d < 0 for d in retry_delays):
+        raise RuntimeError("RETRY_DELAYS must be non-negative")
     use_embeds = _parse_bool(os.getenv("USE_EMBEDS"), default=False)
     embed_color = _parse_color(os.getenv("EMBED_COLOR"), default=0x5865F2)
     return Settings(
